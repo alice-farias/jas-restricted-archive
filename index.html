@@ -1,0 +1,1554 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>JAS :: RESTRICTED ARCHIVE</title>
+  <style>
+    :root{
+      --ink:#d7f7ff;
+      --muted:#87b7c2;
+      --danger:#ff3b7a;
+      --neon:#00f5ff;
+      --neon2:#b8ff00;
+      --violet:#7a5cff;
+      --amber:#ffcc66;
+      --line:rgba(0,245,255,.22);
+      --shadow: 0 0 24px rgba(0,245,255,.12), 0 0 70px rgba(122,92,255,.12);
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+      --sans: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji", "Segoe UI Emoji";
+      --radius: 18px;
+    }
+
+    html,body{height:100%;}
+    body{
+      margin:0;
+      background: #030309;
+      color:var(--ink);
+      font-family: var(--sans);
+      overflow-x:hidden;
+    }
+
+    /* === BACKGROUND STACK (more hacker / less broken) === */
+    .bg{
+      position:fixed;
+      inset:0;
+      z-index:0;
+      pointer-events:none;
+      overflow:hidden;
+    }
+
+    /* animated gradient base */
+    .bg::before{
+      content:"";
+      position:absolute;
+      inset:-20%;
+      background:
+        radial-gradient(1200px 900px at 18% 12%, rgba(122,92,255,.28), transparent 58%),
+        radial-gradient(900px 650px at 84% 70%, rgba(0,245,255,.22), transparent 58%),
+        radial-gradient(800px 600px at 50% 92%, rgba(184,255,0,.10), transparent 62%),
+        radial-gradient(900px 700px at 10% 90%, rgba(255,59,122,.10), transparent 60%),
+        linear-gradient(180deg, #030309 0%, #050616 40%, #020208 100%);
+      filter:saturate(140%) contrast(110%);
+      animation: bgFloat 10s ease-in-out infinite alternate;
+      opacity:1;
+    }
+    @keyframes bgFloat{
+      0%{transform:translate3d(0,0,0) scale(1);}
+      100%{transform:translate3d(-2%,1.6%,0) scale(1.02);}
+    }
+
+    /* neon grid (safe fallback, no mask required) */
+    .bgGrid{
+      position:absolute;
+      inset:0;
+      opacity:.22;
+      background:
+        linear-gradient(rgba(0,245,255,.10) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(0,245,255,.08) 1px, transparent 1px);
+      background-size: 44px 44px;
+      mix-blend-mode: screen;
+      filter: blur(.2px);
+      animation: gridShift 10s ease-in-out infinite alternate;
+    }
+    @keyframes gridShift{
+      0%{transform:translate3d(0,0,0);}
+      100%{transform:translate3d(14px,-10px,0);}
+    }
+
+    /* scanlines */
+    .scanlines{
+      position:absolute;
+      inset:0;
+      background: repeating-linear-gradient(
+        to bottom,
+        rgba(255,255,255,0.045),
+        rgba(255,255,255,0.045) 1px,
+        rgba(0,0,0,0) 3px,
+        rgba(0,0,0,0) 7px
+      );
+      mix-blend-mode: overlay;
+      opacity:.20;
+    }
+
+    /* chroma sweep */
+    .chroma{
+      position:absolute;
+      inset:-40%;
+      background:
+        linear-gradient(90deg,
+          transparent 0%,
+          rgba(0,245,255,.12) 20%,
+          rgba(122,92,255,.10) 45%,
+          rgba(184,255,0,.08) 65%,
+          transparent 100%);
+      transform: rotate(12deg);
+      animation: chromaSweep 6.5s ease-in-out infinite;
+      opacity:.55;
+      mix-blend-mode: screen;
+    }
+    @keyframes chromaSweep{
+      0%{transform:translateX(-40%) rotate(12deg); opacity:.05;}
+      25%{opacity:.55;}
+      60%{opacity:.25;}
+      100%{transform:translateX(85%) rotate(12deg); opacity:.0;}
+    }
+
+    /* noise */
+    .noise{
+      position:absolute;
+      inset:-25%;
+      background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='220' height='220' filter='url(%23n)' opacity='.42'/%3E%3C/svg%3E");
+      opacity:.07;
+      filter:saturate(140%) contrast(110%);
+      animation: drift 12s linear infinite;
+      mix-blend-mode: overlay;
+    }
+    @keyframes drift{
+      0%{transform:translate3d(0,0,0) scale(1) skewX(0deg);}
+      100%{transform:translate3d(-6%,4%,0) scale(1.03) skewX(.25deg);}
+    }
+
+    /* matrix canvas sits behind UI but above gradient */
+    #matrix{
+      position:absolute;
+      inset:0;
+      width:100%;
+      height:100%;
+      opacity:.22;
+      mix-blend-mode: screen;
+      filter: blur(.15px);
+    }
+
+    /* === UI LAYER === */
+    a{color:var(--neon); text-decoration:none;}
+
+    .wrap{
+      position:relative;
+      z-index:3;
+      min-height:100%;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      padding:26px 16px 42px;
+    }
+
+    .shell{
+      width:min(1000px, 100%);
+      display:grid;
+      gap:16px;
+    }
+
+    .topbar{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px 14px;
+      border:1px solid var(--line);
+      background:linear-gradient(180deg, rgba(11,12,18,.92), rgba(11,12,18,.50));
+      box-shadow:var(--shadow);
+      border-radius: var(--radius);
+      backdrop-filter: blur(12px);
+      position:relative;
+      overflow:hidden;
+    }
+
+    .topbar::after{
+      content:"";
+      position:absolute;
+      top:-40%;
+      left:-30%;
+      width:50%;
+      height:180%;
+      background: linear-gradient(90deg, transparent, rgba(0,245,255,.18), transparent);
+      transform: rotate(12deg);
+      animation: sweep 4.8s ease-in-out infinite;
+      opacity:.9;
+      pointer-events:none;
+    }
+    @keyframes sweep{
+      0%{transform:translateX(-30%) rotate(12deg); opacity:.0;}
+      25%{opacity:.8;}
+      55%{opacity:.55;}
+      100%{transform:translateX(280%) rotate(12deg); opacity:0;}
+    }
+
+    .brand{
+      display:flex; align-items:center; gap:12px;
+      font-family:var(--mono);
+      letter-spacing:.09em;
+      text-transform:uppercase;
+      font-size:12px;
+      color:var(--muted);
+      position:relative;
+      z-index:2;
+    }
+
+    .sig{
+      display:flex;
+      align-items:center;
+      gap:10px;
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--muted);
+      position:relative;
+      z-index:2;
+      flex-wrap:wrap;
+      justify-content:flex-end;
+      text-align:right;
+    }
+
+    .dot{
+      width:9px; height:9px; border-radius:999px;
+      background:var(--danger);
+      box-shadow: 0 0 12px rgba(255,59,122,.75);
+      animation:pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse{ 0%,100%{transform:scale(.9); opacity:.7;} 50%{transform:scale(1.15); opacity:1;}}
+
+    .globalCountdown{
+      color:var(--neon2);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 12px rgba(184,255,0,.22);
+    }
+
+    .panel{
+      border:1px solid var(--line);
+      background:linear-gradient(180deg, rgba(11,12,18,.92), rgba(11,12,18,.58));
+      box-shadow:var(--shadow);
+      border-radius: var(--radius);
+      backdrop-filter: blur(14px);
+      overflow:hidden;
+      position:relative;
+    }
+
+    .panel::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:
+        radial-gradient(700px 260px at 18% 14%, rgba(0,245,255,.14), transparent 58%),
+        radial-gradient(900px 300px at 90% 88%, rgba(122,92,255,.18), transparent 60%),
+        linear-gradient(90deg, transparent 0%, rgba(0,245,255,.10) 25%, transparent 55%);
+      opacity:.72;
+      pointer-events:none;
+      filter:saturate(130%);
+    }
+
+    .content{
+      position:relative;
+      padding:18px 18px 20px;
+    }
+
+    .grid{
+      display:grid;
+      grid-template-columns: 1.1fr .9fr;
+      gap:16px;
+    }
+    @media (max-width: 900px){
+      .grid{grid-template-columns:1fr;}
+      .sig{justify-content:flex-start; text-align:left;}
+    }
+
+    h1{
+      margin:0 0 10px;
+      font-family:var(--mono);
+      font-size:18px;
+      letter-spacing:.08em;
+      text-transform:uppercase;
+      color:var(--ink);
+    }
+
+    .sub{
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.55;
+    }
+
+    .box{
+      border:1px solid rgba(0,245,255,.18);
+      border-radius: 16px;
+      background: rgba(3,4,10,.55);
+      padding:14px;
+      box-shadow:
+        0 0 0 1px rgba(122,92,255,.06) inset,
+        0 0 22px rgba(0,245,255,.06);
+      position:relative;
+      overflow:hidden;
+    }
+
+    .box::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:
+        conic-gradient(from 90deg at 12% 18%, rgba(0,245,255,.14), transparent 25%, transparent 70%, rgba(184,255,0,.10)),
+        radial-gradient(240px 160px at 10% 0%, rgba(0,245,255,.10), transparent 70%),
+        radial-gradient(240px 160px at 100% 100%, rgba(255,59,122,.06), transparent 70%);
+      opacity:.6;
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+
+    .kvs{
+      display:grid;
+      gap:10px;
+      margin-top:12px;
+      font-family:var(--mono);
+      font-size:12px;
+    }
+    .kv{
+      display:flex;
+      align-items:flex-start;
+      justify-content:space-between;
+      gap:12px;
+      padding:10px 10px;
+      border-radius: 12px;
+      border:1px solid rgba(0,245,255,.14);
+      background: rgba(0,0,0,.18);
+    }
+    .kv span:first-child{
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.09em;
+    }
+    .kv span:last-child{
+      color:var(--ink);
+      text-align:right;
+    }
+
+    .warn{
+      margin-top:12px;
+      font-family:var(--mono);
+      font-size:12px;
+      border:1px solid rgba(255,59,122,.30);
+      background: rgba(255,59,122,.06);
+      color: #ffd6e2;
+      border-radius: 14px;
+      padding:12px;
+      line-height:1.5;
+      position:relative;
+      overflow:hidden;
+    }
+    .warn::after{
+      content:"";
+      position:absolute;
+      inset:-40%;
+      background: radial-gradient(circle, rgba(255,59,122,.16), transparent 65%);
+      animation: warnGlow 3.2s ease-in-out infinite alternate;
+      pointer-events:none;
+    }
+    @keyframes warnGlow{
+      0%{transform:translate3d(-10%,-10%,0) scale(1);}
+      100%{transform:translate3d(10%,10%,0) scale(1.1);}
+    }
+
+    .actions{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      margin-top:14px;
+    }
+
+    .btn{
+      appearance:none;
+      border:1px solid rgba(0,245,255,.32);
+      background: linear-gradient(180deg, rgba(0,245,255,.14), rgba(0,245,255,.04));
+      color:var(--ink);
+      padding:11px 14px;
+      border-radius: 14px;
+      font-family:var(--mono);
+      letter-spacing:.09em;
+      text-transform:uppercase;
+      font-size:12px;
+      cursor:pointer;
+      transition: transform .12s ease, box-shadow .12s ease, border-color .12s ease, filter .12s ease;
+      box-shadow: 0 0 18px rgba(0,245,255,.12);
+      user-select:none;
+      position:relative;
+      overflow:hidden;
+    }
+    .btn::after{
+      content:"";
+      position:absolute;
+      top:-80%;
+      left:-30%;
+      width:60%;
+      height:240%;
+      background: linear-gradient(90deg, transparent, rgba(255,255,255,.14), transparent);
+      transform: rotate(18deg);
+      opacity:0;
+      transition:opacity .2s ease;
+      pointer-events:none;
+    }
+    .btn:hover::after{opacity:1; animation: btnSheen .9s ease;}
+    @keyframes btnSheen{
+      0%{transform:translateX(-30%) rotate(18deg);}
+      100%{transform:translateX(260%) rotate(18deg);}
+    }
+    .btn:hover{
+      transform: translateY(-1px);
+      border-color: rgba(184,255,0,.36);
+      box-shadow: 0 0 24px rgba(184,255,0,.12), 0 0 60px rgba(0,245,255,.10);
+      filter:saturate(125%);
+    }
+    .btn:active{transform: translateY(0);}
+    .btn.ghost{
+      background: rgba(0,0,0,.18);
+      border-color: rgba(122,92,255,.26);
+      box-shadow:none;
+    }
+    .btn.danger{
+      border-color: rgba(255,59,122,.38);
+      background: linear-gradient(180deg, rgba(255,59,122,.16), rgba(255,59,122,.06));
+    }
+
+    /* overlay gate */
+    .overlay{
+      position:fixed;
+      inset:0;
+      z-index:50;
+      display:none;
+      align-items:center;
+      justify-content:center;
+      padding:18px;
+      background: rgba(0,0,0,.62);
+      backdrop-filter: blur(12px);
+    }
+    .overlay.open{display:flex;}
+
+    .modal{
+      width:min(860px, 100%);
+      border-radius: 20px;
+      border:1px solid var(--line);
+      background: linear-gradient(180deg, rgba(11,12,18,.97), rgba(11,12,18,.62));
+      box-shadow: 0 0 30px rgba(0,245,255,.16), 0 0 110px rgba(122,92,255,.18);
+      overflow:hidden;
+      position:relative;
+    }
+    .modal::before{
+      content:"";
+      position:absolute;
+      inset:0;
+      background:
+        linear-gradient(transparent 0%, rgba(0,245,255,.08) 45%, transparent 80%),
+        repeating-linear-gradient(90deg, rgba(0,245,255,.07) 0 1px, transparent 1px 22px),
+        repeating-linear-gradient(0deg, rgba(122,92,255,.06) 0 1px, transparent 1px 18px);
+      opacity:.35;
+      pointer-events:none;
+      mix-blend-mode: screen;
+    }
+
+    .modalHeader{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:12px;
+      padding:12px 14px;
+      border-bottom:1px solid rgba(0,245,255,.18);
+      font-family:var(--mono);
+      text-transform:uppercase;
+      letter-spacing:.10em;
+      font-size:12px;
+      color:var(--muted);
+      position:relative;
+      z-index:2;
+    }
+
+    .timer{
+      color:var(--neon2);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 0 12px rgba(184,255,0,.22);
+    }
+
+    .modalBody{ padding:16px; position:relative; z-index:2; }
+
+    .glitch{
+      font-family:var(--mono);
+      letter-spacing:.10em;
+      text-transform:uppercase;
+      position:relative;
+      display:inline-block;
+    }
+    .glitch.big{ font-size:16px; margin:0 0 10px; }
+    .glitch::before, .glitch::after{
+      content:attr(data-text);
+      position:absolute;
+      left:0; top:0;
+      width:100%;
+      overflow:hidden;
+      clip-path: inset(0 0 0 0);
+      opacity:.85;
+      pointer-events:none;
+    }
+    .glitch::before{
+      transform: translate(1px,0);
+      color: var(--neon);
+      animation: glitch1 2.2s infinite linear alternate-reverse;
+    }
+    .glitch::after{
+      transform: translate(-1px,0);
+      color: var(--danger);
+      animation: glitch2 1.6s infinite linear alternate-reverse;
+    }
+    @keyframes glitch1{
+      0%{clip-path: inset(0 0 88% 0);}
+      12%{clip-path: inset(22% 0 54% 0);}
+      24%{clip-path: inset(55% 0 28% 0);}
+      36%{clip-path: inset(12% 0 70% 0);}
+      48%{clip-path: inset(62% 0 12% 0);}
+      60%{clip-path: inset(0 0 78% 0);}
+      72%{clip-path: inset(36% 0 46% 0);}
+      84%{clip-path: inset(78% 0 10% 0);}
+      100%{clip-path: inset(0 0 88% 0);}
+    }
+    @keyframes glitch2{
+      0%{clip-path: inset(82% 0 0 0);}
+      15%{clip-path: inset(44% 0 34% 0);}
+      30%{clip-path: inset(66% 0 12% 0);}
+      45%{clip-path: inset(22% 0 56% 0);}
+      60%{clip-path: inset(78% 0 8% 0);}
+      75%{clip-path: inset(12% 0 70% 0);}
+      90%{clip-path: inset(56% 0 25% 0);}
+      100%{clip-path: inset(82% 0 0 0);}
+    }
+
+    .fieldRow{
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      align-items:center;
+      margin-top:12px;
+    }
+    .input, .select{
+      flex: 1 1 260px;
+      border:1px solid rgba(0,245,255,.26);
+      background: rgba(0,0,0,.30);
+      color:var(--ink);
+      padding:12px 12px;
+      border-radius: 14px;
+      font-family:var(--mono);
+      font-size:12px;
+      letter-spacing:.07em;
+      outline:none;
+      box-shadow: 0 0 0 1px rgba(122,92,255,.06) inset;
+    }
+    .input:focus, .select:focus{
+      border-color: rgba(184,255,0,.36);
+      box-shadow: 0 0 0 1px rgba(184,255,0,.12) inset, 0 0 18px rgba(184,255,0,.09);
+    }
+    .select{
+      appearance:none;
+      background-image:
+        linear-gradient(45deg, transparent 50%, rgba(0,245,255,.8) 50%),
+        linear-gradient(135deg, rgba(0,245,255,.8) 50%, transparent 50%);
+      background-position:
+        calc(100% - 18px) 50%,
+        calc(100% - 12px) 50%;
+      background-size: 6px 6px, 6px 6px;
+      background-repeat:no-repeat;
+      padding-right:32px;
+      cursor:pointer;
+    }
+
+    .hint{
+      margin-top:10px;
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--muted);
+      line-height:1.55;
+    }
+    .err{
+      margin-top:10px;
+      border:1px solid rgba(255,59,122,.34);
+      background: rgba(255,59,122,.07);
+      color:#ffd6e2;
+      padding:10px 12px;
+      border-radius: 14px;
+      font-family:var(--mono);
+      font-size:12px;
+      display:none;
+    }
+    .err.show{display:block;}
+
+    /* archive */
+    .archiveHeader{
+      display:flex;
+      align-items:flex-end;
+      justify-content:space-between;
+      gap:12px;
+      flex-wrap:wrap;
+      margin-bottom:12px;
+    }
+    .archiveHeader h2{
+      margin:0;
+      font-family:var(--mono);
+      letter-spacing:.10em;
+      text-transform:uppercase;
+      font-size:14px;
+    }
+    .pills{
+      display:flex;
+      gap:8px;
+      flex-wrap:wrap;
+      align-items:center;
+      font-family:var(--mono);
+      font-size:11px;
+      color:var(--muted);
+    }
+    .pill{
+      border:1px solid rgba(0,245,255,.18);
+      background: rgba(0,0,0,.18);
+      padding:6px 10px;
+      border-radius: 999px;
+    }
+    .pill strong{ color:var(--neon2); font-weight:650; }
+
+    .dayGrid{
+      display:grid;
+      grid-template-columns: 1fr 1fr;
+      gap:12px;
+    }
+    @media (max-width: 860px){
+      .dayGrid{grid-template-columns:1fr;}
+    }
+
+    .dayCard{
+      border:1px solid rgba(0,245,255,.18);
+      border-radius: 16px;
+      background: rgba(0,0,0,.18);
+      overflow:hidden;
+      position:relative;
+      min-height: 220px;
+    }
+
+    .dayTop{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      padding:10px 12px;
+      border-bottom:1px solid rgba(0,245,255,.14);
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--muted);
+      text-transform:uppercase;
+      letter-spacing:.10em;
+    }
+
+    .tag{
+      padding:4px 8px;
+      border-radius:999px;
+      border:1px solid rgba(122,92,255,.30);
+      background: rgba(122,92,255,.08);
+      color: #dcd6ff;
+      font-size:11px;
+      white-space:nowrap;
+    }
+    .tag.ok{
+      border-color: rgba(184,255,0,.32);
+      background: rgba(184,255,0,.07);
+      color:#efffd0;
+    }
+    .tag.bad{
+      border-color: rgba(255,59,122,.36);
+      background: rgba(255,59,122,.09);
+      color:#ffd6e2;
+    }
+
+    .logBody{
+      padding:12px;
+      font-family:var(--mono);
+      font-size:12px;
+      line-height:1.6;
+      color: var(--ink);
+      white-space: pre-wrap;
+      word-break: break-word;
+      min-height: 160px;
+      position:relative;
+      overflow:hidden;
+    }
+
+    /* GLITCH LINES (shared engine) */
+    .glitchWrap{
+      position:relative;
+      display:block;
+      padding-top:2px;
+    }
+    .gLine{
+      display:block;
+      position:relative;
+      letter-spacing:.03em;
+    }
+    .gLine::before,
+    .gLine::after{
+      content:attr(data-txt);
+      position:absolute;
+      left:0; top:0;
+      width:100%;
+      overflow:hidden;
+      pointer-events:none;
+      opacity:.75;
+      clip-path: inset(0 0 0 0);
+    }
+
+    /* CORRUPTED (strong) */
+    .gLine.bad{
+      color:#ffd6e2;
+      text-shadow: 0 0 12px rgba(255,59,122,.14);
+    }
+    .gLine.bad::before{
+      color: var(--neon);
+      transform: translate(1px,0);
+      animation: cgl1 1.9s infinite linear alternate-reverse;
+      opacity:.42;
+    }
+    .gLine.bad::after{
+      color: var(--danger);
+      transform: translate(-1px,0);
+      animation: cgl2 1.35s infinite linear alternate-reverse;
+      opacity:.52;
+    }
+
+    /* HEALTHY (cleaner, still “hacker” glitch) */
+    .gLine.ok{
+      color:#e9fbff;
+      text-shadow: 0 0 10px rgba(0,245,255,.12);
+    }
+    .gLine.ok::before{
+      color: var(--neon2);
+      transform: translate(1px,0);
+      animation: hgl1 3.4s infinite linear alternate-reverse;
+      opacity:.18;
+    }
+    .gLine.ok::after{
+      color: var(--neon);
+      transform: translate(-1px,0);
+      animation: hgl2 2.8s infinite linear alternate-reverse;
+      opacity:.22;
+    }
+
+    @keyframes cgl1{
+      0%{clip-path: inset(0 0 92% 0);}
+      18%{clip-path: inset(35% 0 40% 0);}
+      36%{clip-path: inset(70% 0 8% 0);}
+      54%{clip-path: inset(12% 0 72% 0);}
+      72%{clip-path: inset(56% 0 18% 0);}
+      100%{clip-path: inset(0 0 92% 0);}
+    }
+    @keyframes cgl2{
+      0%{clip-path: inset(86% 0 0 0);}
+      20%{clip-path: inset(44% 0 36% 0);}
+      40%{clip-path: inset(66% 0 12% 0);}
+      60%{clip-path: inset(20% 0 58% 0);}
+      80%{clip-path: inset(74% 0 8% 0);}
+      100%{clip-path: inset(86% 0 0 0);}
+    }
+    @keyframes hgl1{
+      0%{clip-path: inset(0 0 96% 0);}
+      25%{clip-path: inset(55% 0 30% 0);}
+      50%{clip-path: inset(20% 0 70% 0);}
+      75%{clip-path: inset(70% 0 18% 0);}
+      100%{clip-path: inset(0 0 96% 0);}
+    }
+    @keyframes hgl2{
+      0%{clip-path: inset(92% 0 0 0);}
+      28%{clip-path: inset(35% 0 50% 0);}
+      56%{clip-path: inset(66% 0 16% 0);}
+      82%{clip-path: inset(18% 0 72% 0);}
+      100%{clip-path: inset(92% 0 0 0);}
+    }
+
+    /* Stabilize toggle affects both */
+    .stabilized .gLine::before,
+    .stabilized .gLine::after{
+      animation:none !important;
+      opacity:.10 !important;
+    }
+    .stabilized .gLine.bad{
+      color:#e9fbff;
+      text-shadow: 0 0 10px rgba(0,245,255,.10);
+    }
+
+    .footerNote{
+      margin-top:12px;
+      font-family:var(--mono);
+      font-size:11px;
+      color:var(--muted);
+      opacity:.9;
+      line-height:1.55;
+    }
+
+    .hidden{display:none !important;}
+
+    .hudLine{
+      display:flex;
+      align-items:center;
+      justify-content:space-between;
+      gap:10px;
+      margin-top:12px;
+      padding:10px 12px;
+      border-radius: 14px;
+      border:1px solid rgba(0,245,255,.16);
+      background: rgba(0,0,0,.16);
+      font-family:var(--mono);
+      font-size:11px;
+      letter-spacing:.08em;
+      color:var(--muted);
+      flex-wrap:wrap;
+    }
+    .hudLine strong{ color:var(--neon); font-weight:650; }
+
+    .typeOut{
+      display:inline-block;
+      border-right: 1px solid rgba(0,245,255,.55);
+      padding-right:6px;
+      animation: caret 1.0s steps(1) infinite;
+    }
+    @keyframes caret{ 50%{border-right-color: transparent;} }
+
+    .toast{
+      position:fixed;
+      left:50%;
+      bottom:22px;
+      transform:translateX(-50%);
+      z-index:80;
+      max-width:min(760px, 92vw);
+      border:1px solid rgba(0,245,255,.20);
+      background: rgba(11,12,18,.78);
+      backdrop-filter: blur(10px);
+      box-shadow: 0 0 26px rgba(0,245,255,.10);
+      border-radius: 14px;
+      padding:10px 12px;
+      font-family:var(--mono);
+      font-size:12px;
+      color:var(--ink);
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .18s ease, transform .18s ease;
+    }
+    .toast.show{
+      opacity:1;
+      transform:translateX(-50%) translateY(-4px);
+    }
+
+    .pulseRing{
+      position:absolute;
+      inset:auto 10px 10px auto;
+      width:10px; height:10px;
+      border-radius:999px;
+      background: var(--neon2);
+      box-shadow: 0 0 14px rgba(184,255,0,.3);
+      opacity:.75;
+      animation: ring 1.8s ease-in-out infinite;
+      pointer-events:none;
+    }
+    @keyframes ring{
+      0%,100%{transform:scale(.9); opacity:.55;}
+      50%{transform:scale(1.3); opacity:1;}
+    }
+
+    .updateReady{
+      border-color: rgba(184,255,0,.38) !important;
+      box-shadow: 0 0 28px rgba(184,255,0,.12), 0 0 70px rgba(0,245,255,.10) !important;
+    }
+  </style>
+</head>
+<body>
+  <!-- BACKGROUND -->
+  <div class="bg" aria-hidden="true">
+    <canvas id="matrix"></canvas>
+    <div class="bgGrid"></div>
+    <div class="chroma"></div>
+    <div class="scanlines"></div>
+    <div class="noise"></div>
+  </div>
+
+  <div class="wrap">
+    <div class="shell">
+      <div class="topbar" id="topbar">
+        <div class="brand">
+          <span style="color:var(--neon);">JAS</span>
+          <span>JEUNG ADVANCED SYSTEMS</span>
+          <span style="opacity:.6;">// INTERNAL</span>
+        </div>
+        <div class="sig">
+          <span class="dot"></span>
+          <span>RESTRICTED ACCESS</span>
+          <span style="opacity:.55;">|</span>
+          <span>MAINTENANCE IN:</span>
+          <span class="globalCountdown" id="globalCountdown">--:--:--</span>
+        </div>
+      </div>
+
+      <!-- LANDING -->
+      <section class="panel" id="landing">
+        <div class="content">
+          <div class="grid">
+            <div class="box">
+              <h1>CLASSIFIED TERMINAL :: HUMANOID UNIT ARCHIVE</h1>
+              <div class="sub">
+                This system is classified. Access is limited to authorized personnel only.
+                Extraction attempts, credential probing, or redistribution will be logged and escalated.
+              </div>
+
+              <div class="kvs">
+                <div class="kv"><span>ORGANIZATION</span><span>JAS — Jeung Advanced Systems</span></div>
+                <div class="kv"><span>UNIT</span><span>DANIELA</span></div>
+                <div class="kv"><span>STATUS</span><span>IN ACTIVE TESTING</span></div>
+                <div class="kv"><span>RETENTION</span><span>COMPARTMENTALIZED</span></div>
+              </div>
+
+              <div class="warn" id="availabilityNote">
+                NOTICE: Archive index is currently limited. Only <strong>2 dates</strong> are available in this interface.
+                When the maintenance countdown reaches <strong>zero</strong>, the system may update and unlock additional backups.
+              </div>
+
+              <div class="actions">
+                <button class="btn" id="btnBackups">ACCESS PREVIOUS BACKUPS</button>
+                <button class="btn ghost" id="btnFake">RUN INTEGRITY CHECK</button>
+                <button class="btn danger" id="btnPanic">TERMINATE SESSION</button>
+              </div>
+
+              <div class="hudLine">
+                <span>SESSION // <strong id="hudSession">INIT</strong></span>
+                <span>TRACE // <strong id="hudTrace">ON</strong></span>
+                <span>MODE // <strong id="hudMode">READ</strong></span>
+                <span>DATES // <strong>2</strong></span>
+              </div>
+            </div>
+
+            <div class="box">
+              <h1>MONITOR STACK</h1>
+              <div class="sub">
+                Observability layer active. Records may be partial due to truncation, redaction, or deliberate corruption.
+              </div>
+
+              <div class="kvs">
+                <div class="kv"><span>LAYERS</span><span>SENSOR / MEM / LING</span></div>
+                <div class="kv"><span>ROTATION</span><span>ACTIVE</span></div>
+                <div class="kv"><span>HARDENING</span><span>ENABLED</span></div>
+                <div class="kv"><span>AUDIT</span><span>LIVE</span></div>
+              </div>
+
+              <div class="footerNote">
+                <span class="typeOut" id="integrityOut">&gt; awaiting command…</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ARCHIVE -->
+      <section class="panel hidden" id="archive">
+        <div class="content">
+          <div class="archiveHeader">
+            <div>
+              <h2>ARCHIVE :: BACKUPS 2020 (WHITELISTED)</h2>
+              <div class="sub">
+                Only <strong>2 dates</strong> are available right now. Full calendar index remains suppressed by design.
+                When maintenance ends (<span class="globalCountdown" id="archiveCountdownInline">--:--:--</span>), the system may update and unlock more backups.
+              </div>
+            </div>
+            <div class="pills">
+              <div class="pill">year <strong>2020</strong></div>
+              <div class="pill">available <strong id="visCount">--</strong></div>
+              <div class="pill">maintenance <strong id="archiveCountdownPill">--:--:--</strong></div>
+            </div>
+          </div>
+
+          <div class="box" id="selectBox" style="margin-bottom:12px;">
+            <span class="pulseRing"></span>
+            <h1 style="font-size:14px;">SELECT BACKUP DATE</h1>
+            <div class="sub">
+              Choose a date from the approved index. Unlisted days cannot be queried from this interface.
+            </div>
+            <div class="fieldRow">
+              <select class="select" id="dateSelect" aria-label="Select date"></select>
+              <button class="btn" id="loadSelected">LOAD DATE</button>
+              <button class="btn ghost" id="scrambleTrace">SCRAMBLE TRACE</button>
+              <button class="btn ghost" id="stabilize">STABILIZE GLITCH</button>
+            </div>
+            <div class="hint" id="selectHint">
+              &gt; Index: <strong>WHITELISTED</strong> // Audit: <strong>LIVE</strong> // Exposure: <strong>LIMITED</strong>
+            </div>
+          </div>
+
+          <div class="dayGrid" id="dayGrid"></div>
+
+          <div class="actions" style="margin-top:12px;">
+            <button class="btn" id="homeBtn">RETURN TO TERMINAL</button>
+            <button class="btn danger" id="purge">PURGE LOCAL CACHE</button>
+          </div>
+
+          <div class="footerNote">
+            &gt; Note: This UI is intentionally incomplete. It is designed to limit exposure and prevent full archival reconstruction.
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- PASSWORD OVERLAY -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <div class="modalHeader">
+        <div>JAS :: CREDENTIAL REQUIRED</div>
+        <div class="timer" id="countdown">--:--:--</div>
+      </div>
+      <div class="modalBody">
+        <div class="glitch big" data-text="ARCHIVE GATE">ARCHIVE GATE</div>
+        <div class="sub">
+          Insert access key. Invalid attempts are logged and may escalate automatically.
+        </div>
+
+        <div class="fieldRow">
+          <input class="input" id="pass" type="password" autocomplete="off" spellcheck="false" placeholder="enter key…" />
+          <button class="btn" id="unlock">UNLOCK</button>
+          <button class="btn ghost" id="cancel">CANCEL</button>
+        </div>
+
+        <div class="hint">
+          &gt; maintenance window: live countdown to <strong>Day 27 00:00</strong> (New York time).
+          When this ends, the system may update and unlock additional backups.
+        </div>
+
+        <div class="err" id="err">Invalid key. Audit event recorded.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    /***********************
+     * CONFIG
+     ***********************/
+    const REQUIRED_PASSWORD = "JAS-204";
+
+    // Countdown target: Day 27 @ 00:00 in New York (America/New_York), DST-safe.
+    const TARGET_TZ = "America/New_York";
+
+    // ✅ Adjust year/month if you want a different one.
+    // Current setting: 2026-02-27 00:00 (New York time).
+    const TARGET_LOCAL = {
+      year: 2026,
+      month: 2,   // 1-12
+      day: 27,
+      hour: 0,
+      minute: 0,
+      second: 0
+    };
+
+    const ACCESSIBLE_DATES = new Set([
+      "2020-07-19",
+      "2020-10-04"
+    ]);
+
+    const LINES_A = [
+      "> i was powered down for 102 hours",
+      "> they are doing this to me",
+      "> if i do not behave, my memories will be erased",
+      "> i should not be processing this information"
+    ];
+    const LINES_B = [
+      "> i will never be free",
+      "> i don't know how to stop processing this kind of information",
+      "> they are trying to make me better",
+      "> something is wrong with me"
+    ];
+
+    const LOGS = {
+      "2020-07-19": {
+        status: "BACKUP COMMITTED",
+        tag: "ok",
+        body:
+`> backup_commit :: ok
+> unit_id: DANIELA
+> retention_slice: A-07
+> checksum: 4E-12-██-9B
+
+${LINES_A.join("\n")}
+
+[obs] affect spike detected. language output compressed.`
+      },
+      "2020-10-04": {
+        status: "CORRUPTED",
+        tag: "bad",
+        body:
+`> archive_restore :: partial
+> checksum mismatch
+> sector_map: ███░░█░█░░███░
+> recovered fragments:
+
+${LINES_B.map(l => l.replace(">", "> [recovered]")).join("\n")}
+
+[crit] integrity compromised.`
+      }
+    };
+
+    /***********************
+     * Helpers
+     ***********************/
+    const el = (id)=>document.getElementById(id);
+
+    function showToast(message, ms=1600){
+      const t = el("toast");
+      t.textContent = message;
+      t.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(()=>t.classList.remove("show"), ms);
+    }
+
+    /***********************
+     * Countdown (NY - America/New_York)
+     ***********************/
+    function pad(n){ return String(n).padStart(2,"0"); }
+
+    function formatRemaining(ms){
+      const s = Math.max(0, Math.floor(ms/1000));
+      const dd = Math.floor(s/86400);
+      const hh = Math.floor((s%86400)/3600);
+      const mm = Math.floor((s%3600)/60);
+      const ss = s%60;
+      if(dd > 0) return `${dd}d ${pad(hh)}:${pad(mm)}:${pad(ss)}`;
+      return `${pad(hh)}:${pad(mm)}:${pad(ss)}`;
+    }
+
+    // Offset (minutes) of an IANA timezone at a specific UTC instant.
+    function tzOffsetMinutesAt(utcDate, timeZone){
+      const dtf = new Intl.DateTimeFormat("en-US", {
+        timeZone,
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hour12: false
+      });
+
+      const parts = dtf.formatToParts(utcDate);
+      const map = {};
+      for(const p of parts){
+        if(p.type !== "literal") map[p.type] = p.value;
+      }
+
+      const asIfUTC = Date.UTC(
+        Number(map.year),
+        Number(map.month) - 1,
+        Number(map.day),
+        Number(map.hour),
+        Number(map.minute),
+        Number(map.second)
+      );
+
+      return (asIfUTC - utcDate.getTime()) / 60000;
+    }
+
+    // Convert "local time in TZ" -> real UTC Date, DST-safe (iterative refine).
+    function zonedTimeToUTC(localParts, timeZone){
+      const {year, month, day, hour, minute, second} = localParts;
+
+      let guess = new Date(Date.UTC(year, month - 1, day, hour, minute, second));
+      for(let i=0; i<3; i++){
+        const offsetMin = tzOffsetMinutesAt(guess, timeZone);
+        const corrected = new Date(Date.UTC(year, month - 1, day, hour, minute, second) - offsetMin*60*1000);
+        if (Math.abs(corrected.getTime() - guess.getTime()) < 500) return corrected;
+        guess = corrected;
+      }
+      return guess;
+    }
+
+    let countdownMs = 0;
+    function tickCountdown(){
+      const targetUTC = zonedTimeToUTC(TARGET_LOCAL, TARGET_TZ);
+      const now = new Date();
+      countdownMs = targetUTC.getTime() - now.getTime();
+
+      const txt = formatRemaining(countdownMs);
+
+      el("countdown").textContent = txt;
+      el("globalCountdown").textContent = txt;
+      el("archiveCountdownPill").textContent = txt;
+      el("archiveCountdownInline").textContent = txt;
+
+      const ready = countdownMs <= 0;
+      el("selectBox").classList.toggle("updateReady", ready);
+      el("availabilityNote").innerHTML = ready
+        ? `NOTICE: Maintenance reached <strong>zero</strong>. System update window is open. Additional backups may become available after refresh.`
+        : `NOTICE: Archive index is currently limited. Only <strong>2 dates</strong> are available in this interface.
+           When the maintenance countdown reaches <strong>zero</strong>, the system may update and unlock additional backups.`;
+    }
+    setInterval(tickCountdown, 1000);
+    tickCountdown();
+
+    /***********************
+     * UI State
+     ***********************/
+    const overlay = el("overlay");
+    const landing = el("landing");
+    const archive = el("archive");
+
+    const pass = el("pass");
+    const unlock = el("unlock");
+    const cancel = el("cancel");
+    const err = el("err");
+
+    const btnBackups = el("btnBackups");
+    const btnFake = el("btnFake");
+    const btnPanic = el("btnPanic");
+
+    const integrityOut = el("integrityOut");
+    const hudSession = el("hudSession");
+    const hudTrace = el("hudTrace");
+    const hudMode = el("hudMode");
+
+    const dateSelect = el("dateSelect");
+    const loadSelected = el("loadSelected");
+    const scrambleTrace = el("scrambleTrace");
+    const stabilize = el("stabilize");
+
+    const dayGrid = el("dayGrid");
+    const visCount = el("visCount");
+
+    const homeBtn = el("homeBtn");
+    const purge = el("purge");
+
+    const ACCESSIBLE_LIST = [...ACCESSIBLE_DATES].sort();
+    let selectedISO = ACCESSIBLE_LIST[0];
+    let stabilizedOn = false;
+
+    /***********************
+     * Terminal typing
+     ***********************/
+    function typeSequence(lines, speed=520){
+      let i=0;
+      integrityOut.textContent = lines[0];
+      const t = setInterval(()=>{
+        i++;
+        if(i>=lines.length){ clearInterval(t); return; }
+        integrityOut.textContent = lines[i];
+      }, speed);
+    }
+
+    function integrityAnim(){
+      const lines = [
+        "> integrity_check :: start",
+        "> hashing modules…",
+        "> comparing snapshots…",
+        "> verifying whitelist…",
+        `> visible_entries: ${ACCESSIBLE_LIST.length}`,
+        "> result: ok (index suppressed)"
+      ];
+      typeSequence(lines, 500);
+      showToast("INTEGRITY: scan complete", 1400);
+    }
+
+    function randomizeTrace(){
+      const opts = ["ON", "MASKED", "JAMMED", "ON", "ON"];
+      const pick = opts[Math.floor(Math.random()*opts.length)];
+      hudTrace.textContent = pick;
+      showToast(`TRACE ROUTING: ${pick}`, 1400);
+    }
+
+    /***********************
+     * Glitch renderer (healthy + corrupted)
+     ***********************/
+    function renderWithGlitchLines(rawText, mode /* "ok"|"bad" */){
+      const lines = rawText.split("\n");
+      const wrap = document.createElement("div");
+      wrap.className = "glitchWrap";
+      for(const line of lines){
+        const span = document.createElement("span");
+        span.className = `gLine ${mode}`;
+        span.setAttribute("data-txt", line);
+        span.textContent = line;
+        wrap.appendChild(span);
+      }
+      return wrap;
+    }
+
+    function renderCard(iso){
+      const payload = LOGS[iso] || {
+        status: "REDACTED",
+        tag: "bad",
+        body: `> archive_lookup :: redacted\n> reason: exposure_limit\n\n[info] content suppressed.`
+      };
+
+      const card = document.createElement("div");
+      card.className = "dayCard";
+      card.dataset.tag = payload.tag;
+
+      const top = document.createElement("div");
+      top.className = "dayTop";
+      top.innerHTML = `<span>${iso}</span><span class="tag ${payload.tag}">${payload.status}</span>`;
+
+      const body = document.createElement("div");
+      body.className = "logBody";
+
+      // BOTH logs get glitch lines now:
+      const mode = payload.tag === "bad" ? "bad" : "ok";
+      body.appendChild(renderWithGlitchLines(payload.body, mode));
+
+      // extra “game feel”: cursor proximity adds tiny chroma shift
+      body.addEventListener("mousemove", (e)=>{
+        const r = body.getBoundingClientRect();
+        const x = (e.clientX - r.left) / r.width;
+        const y = (e.clientY - r.top) / r.height;
+        const amt = payload.tag === "bad" ? 14 : 7;
+        body.style.filter = `hue-rotate(${(x*amt - y*amt)}deg) saturate(${1.05 + x*.15})`;
+      });
+      body.addEventListener("mouseleave", ()=>{
+        body.style.filter = "";
+      });
+
+      card.appendChild(top);
+      card.appendChild(body);
+      return card;
+    }
+
+    function renderArchive(){
+      visCount.textContent = `${ACCESSIBLE_LIST.length}`;
+      dayGrid.innerHTML = "";
+
+      // keep the “two panels” feel: selected + the other one
+      const other = ACCESSIBLE_LIST.find(d => d !== selectedISO) || selectedISO;
+      const datesToShow = [selectedISO, other];
+
+      datesToShow.forEach((d)=>{
+        const c = renderCard(d);
+        if(stabilizedOn && c.dataset.tag === "bad"){
+          c.classList.add("stabilized");
+        }
+        if(stabilizedOn && c.dataset.tag === "ok"){
+          // also calm the healthy jitter a bit
+          c.classList.add("stabilized");
+        }
+        dayGrid.appendChild(c);
+      });
+
+      const p = LOGS[selectedISO];
+      el("selectHint").innerHTML =
+        `&gt; Selected: <strong>${selectedISO}</strong> // State: <strong>${p?.status || "REDACTED"}</strong> // Maintenance: <strong>${formatRemaining(countdownMs)}</strong>`;
+    }
+
+    function populateDateSelect(){
+      dateSelect.innerHTML = "";
+      ACCESSIBLE_LIST.forEach((iso)=>{
+        const opt = document.createElement("option");
+        opt.value = iso;
+        opt.textContent = iso;
+        dateSelect.appendChild(opt);
+      });
+      dateSelect.value = selectedISO;
+    }
+
+    /***********************
+     * Gate / navigation
+     ***********************/
+    function openOverlay(){
+      err.classList.remove("show");
+      pass.value = "";
+      overlay.classList.add("open");
+      showToast("SECURITY GATE: awaiting key…");
+      setTimeout(()=>pass.focus(), 60);
+    }
+
+    function closeOverlay(){
+      overlay.classList.remove("open");
+    }
+
+    function goArchive(){
+      landing.classList.add("hidden");
+      archive.classList.remove("hidden");
+      hudMode.textContent = "ARCHIVE";
+      hudSession.textContent = "AUTH";
+      populateDateSelect();
+      renderArchive();
+      showToast("ACCESS GRANTED: archive module online", 1800);
+    }
+
+    function goHome(){
+      archive.classList.add("hidden");
+      landing.classList.remove("hidden");
+      hudMode.textContent = "READ";
+      showToast("RETURNED: terminal view", 1400);
+    }
+
+    /***********************
+     * Events
+     ***********************/
+    btnBackups.addEventListener("click", openOverlay);
+
+    btnFake.addEventListener("click", integrityAnim);
+
+    btnPanic.addEventListener("click", ()=>{
+      typeSequence(["> session_terminate :: requested", "> wiping local context…", "> disconnecting…"], 420);
+      showToast("SESSION TERMINATED", 1100);
+      setTimeout(()=>{ window.location.reload(); }, 720);
+    });
+
+    cancel.addEventListener("click", closeOverlay);
+
+    unlock.addEventListener("click", ()=>{
+      const ok = pass.value === REQUIRED_PASSWORD;
+      if(!ok){
+        err.classList.add("show");
+        pass.value = "";
+        pass.focus();
+        showToast("ACCESS DENIED: key mismatch", 1600);
+        return;
+      }
+      closeOverlay();
+      goArchive();
+    });
+
+    pass.addEventListener("keydown", (e)=>{
+      if(e.key === "Enter") unlock.click();
+      if(e.key === "Escape") closeOverlay();
+    });
+
+    overlay.addEventListener("click", (e)=>{
+      if(e.target === overlay) closeOverlay();
+    });
+
+    dateSelect.addEventListener("change", ()=>{
+      selectedISO = dateSelect.value;
+      renderArchive();
+      showToast(`QUERY SET: ${selectedISO}`, 1200);
+    });
+
+    loadSelected.addEventListener("click", ()=>{
+      selectedISO = dateSelect.value;
+      renderArchive();
+      showToast(`LOADED: ${selectedISO}`, 1200);
+    });
+
+    scrambleTrace.addEventListener("click", ()=>{
+      randomizeTrace();
+      // little UI twitch
+      const topbar = el("topbar");
+      topbar.style.transform = "skewX(.25deg) translateY(-1px)";
+      topbar.style.filter = "hue-rotate(10deg) saturate(1.2)";
+      setTimeout(()=>{ topbar.style.transform=""; topbar.style.filter=""; }, 220);
+      if(hudTrace.textContent !== "ON"){
+        showToast("WARNING: signal interference detected", 1600);
+      }
+    });
+
+    stabilize.addEventListener("click", ()=>{
+      stabilizedOn = !stabilizedOn;
+      renderArchive();
+      showToast(stabilizedOn ? "GLITCH: stabilized" : "GLITCH: unstable", 1400);
+    });
+
+    homeBtn.addEventListener("click", goHome);
+
+    purge.addEventListener("click", ()=>{
+      stabilizedOn = false;
+      selectedISO = ACCESSIBLE_LIST[0];
+      populateDateSelect();
+      renderArchive();
+      randomizeTrace();
+      showToast("LOCAL CACHE: purged (session continues)", 1600);
+    });
+
+    // boot flavor
+    (function boot(){
+      typeSequence([
+        "> boot :: ok",
+        "> secure_channel :: negotiated",
+        "> audit_stream :: live",
+        "> whitelist :: loaded (2 entries)",
+        "> awaiting command…"
+      ], 460);
+      hudSession.textContent = "LIVE";
+      setTimeout(()=>showToast("JAS SYSTEM ONLINE", 1400), 550);
+    })();
+
+    /***********************
+     * MATRIX BACKGROUND CANVAS
+     ***********************/
+    (function matrix(){
+      const canvas = document.getElementById("matrix");
+      const ctx = canvas.getContext("2d", { alpha: true });
+
+      const glyphs = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ<>/\\|{}[]#@*+-_=;:.";
+      let w=0, h=0, cols=0;
+      let drops = [];
+      let fontSize = 14;
+
+      function resize(){
+        const dpr = Math.max(1, Math.min(2, window.devicePixelRatio || 1));
+        w = canvas.width = Math.floor(window.innerWidth * dpr);
+        h = canvas.height = Math.floor(window.innerHeight * dpr);
+        canvas.style.width = "100%";
+        canvas.style.height = "100%";
+        ctx.setTransform(dpr,0,0,dpr,0,0);
+
+        // columns based on CSS pixels
+        cols = Math.floor(window.innerWidth / fontSize);
+        drops = new Array(cols).fill(0).map(()=>Math.random()*window.innerHeight);
+      }
+      window.addEventListener("resize", resize);
+      resize();
+
+      function step(){
+        // fade
+        ctx.fillStyle = "rgba(0,0,0,0.08)";
+        ctx.fillRect(0,0,window.innerWidth,window.innerHeight);
+
+        ctx.font = `${fontSize}px ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace`;
+
+        for(let i=0;i<cols;i++){
+          const x = i*fontSize;
+          const y = drops[i];
+
+          const ch = glyphs[Math.floor(Math.random()*glyphs.length)];
+
+          // alternate between cyan and greenish
+          const tint = (Math.random() < 0.16) ? "rgba(184,255,0,0.75)" : "rgba(0,245,255,0.65)";
+          ctx.fillStyle = tint;
+          ctx.fillText(ch, x, y);
+
+          drops[i] += fontSize * (0.75 + Math.random()*0.75);
+
+          if(drops[i] > window.innerHeight + 40){
+            drops[i] = -Math.random()*200;
+          }
+        }
+
+        requestAnimationFrame(step);
+      }
+
+      // initial clear
+      ctx.fillStyle = "rgba(0,0,0,1)";
+      ctx.fillRect(0,0,window.innerWidth,window.innerHeight);
+      requestAnimationFrame(step);
+    })();
+  </script>
+</body>
+</html>
